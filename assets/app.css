@@ -725,3 +725,12 @@ td.todo { font-size: 14.5px; color: var(--ink-2); }
 .daycard em { display: block; font-style: normal; font-size: 13.5px; color: var(--muted); }
 
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .day-grid { grid-template-columns: minmax(0, 1fr); } }
+
+
+/* ── 도해 범례 ───────────────────────────────────────────── */
+.map-legend { list-style: none; margin: 0; padding: 12px 14px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; border-top: 1px solid var(--rule-2); }
+.map-legend li { display: flex; align-items: baseline; gap: 8px; font-size: 15px; color: var(--ink-2); min-width: 0; }
+.map-legend b { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--navy); color: #fffdf7; font: 700 11.5px/1 var(--mono); }
+.map-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .map-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .map-legend { grid-template-columns: minmax(0, 1fr); } }
