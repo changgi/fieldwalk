@@ -308,13 +308,30 @@ function drawMap(result) {
     num.textContent = String(i + 1);
     g.appendChild(num);
     const label = document.createElementNS(NS, "text");
-    const above = i % 2 === 0;
-    label.setAttribute("x", String(p.x + 18));
-    label.setAttribute("y", String(p.y + (above ? -14 : 24)));
     label.setAttribute("font-family", "system-ui, sans-serif");
     label.setAttribute("font-size", "13.5");
     label.setAttribute("fill", "#2b362e");
-    label.textContent = p.name.length > 22 ? p.name.slice(0, 21) + "…" : p.name;
+    const text = p.name.length > 22 ? p.name.slice(0, 21) + "…" : p.name;
+    label.textContent = text;
+    const wpx = Math.min(240, text.length * 8.4);
+    const spots = [
+      { dx: 18, dy: -14, anchor: "start" },
+      { dx: 18, dy: 26, anchor: "start" },
+      { dx: -18, dy: -14, anchor: "end" },
+      { dx: -18, dy: 26, anchor: "end" },
+    ];
+    const others = m.points.filter((q) => q.index !== p.index);
+    let best = spots[0];
+    let bestHits = Infinity;
+    for (const spot of spots) {
+      const x1 = spot.anchor === "start" ? p.x + spot.dx : p.x + spot.dx - wpx;
+      const y1 = p.y + spot.dy - 12;
+      const hits = others.filter((q) => q.x > x1 - 10 && q.x < x1 + wpx + 10 && q.y > y1 - 6 && q.y < y1 + 22).length;
+      if (hits < bestHits) { bestHits = hits; best = spot; }
+    }
+    label.setAttribute("x", String(p.x + best.dx));
+    label.setAttribute("y", String(p.y + best.dy));
+    label.setAttribute("text-anchor", best.anchor);
     g.appendChild(label);
     svg.appendChild(g);
   });
