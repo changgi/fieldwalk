@@ -6,3 +6,4 @@ _engine_probe.mjs
 *.pyc
 node_modules
 snapshots/
+.build/
