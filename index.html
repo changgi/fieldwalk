@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fieldwalk — 답사 하루의 순서</title>
+<meta name="description" content="지점 목록(이름·위도·경도)을 붙여넣으면 가장 짧은 방문 순서, 구간 거리·방위·이동 시간, 하루 단위 일정과 현장용 도해를 만듭니다. 서버 없이 브라우저에서만 계산합니다.">
+<link rel="canonical" href="https://changgi.github.io/fieldwalk/">
+<meta name="theme-color" content="#f4f1e6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fieldwalk">
+<meta property="og:title" content="답사 하루의 순서">
+<meta property="og:description" content="여러 지점을 가장 짧게 도는 순서와 하루 일정을 만듭니다. 좌표는 브라우저를 떠나지 않습니다.">
+<meta property="og:url" content="https://changgi.github.io/fieldwalk/">
+<meta property="og:image" content="https://changgi.github.io/fieldwalk/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fieldwalk 화면 — 답사 경로 도해와 방문 순서">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fieldwalk — 답사 하루의 순서">
+<meta name="twitter:description" content="지점 6곳의 순서·거리·이동 시간·하루 일정을 한 번에. 좌표는 전송되지 않습니다.">
+<meta name="twitter:image" content="https://changgi.github.io/fieldwalk/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/app.css" as="style">
+<link rel="stylesheet" href="assets/app.css">
+<script src="i18n.js" data-base="ko" data-slot=".topbar__inner" data-ink="dark" defer></script>
+<style>
+  :focus-visible { outline: 2px solid #a1502f; outline-offset: 2px; }
+  a, button, input, select, textarea, summary, [role="button"] { touch-action: manipulation; }
+  html { overflow-x: clip; }
+</style>
+<script id="lang-boot">
+/* 언어를 첫 페인트 전에 정한다 — ?lang → localStorage → 시간대·브라우저 언어. */
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('lang');
+    var s = null;
+    try { s = localStorage.getItem('i18n-lang'); } catch (e) {}
+    var l = (p === 'en' || p === 'ko') ? p : (s === 'en' || s === 'ko') ? s :
+      ((Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Seoul' ||
+        String(navigator.language || '').toLowerCase().indexOf('ko') === 0) ? 'ko' : 'en');
+    document.documentElement.lang = l;
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.setAttribute('data-i18n-source', (p === 'en' || p === 'ko') ? 'url' : (s ? 'stored' : 'auto'));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#input">지점 넣기로 바로 가기</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="brand" href="./" aria-label="Fieldwalk 홈">
+      <span class="brand__mark" aria-hidden="true">FW</span>
+      <span class="brand__name"><b>Fieldwalk</b><span>답사 경로 설계</span></span>
+    </a>
+    <nav class="topnav" aria-label="주요 섹션">
+      <a href="#input">지점</a>
+      <a href="#order">순서</a>
+      <a href="#map">지도</a>
+      <a href="#days">일정</a>
+      <a href="#export">내보내기</a>
+      <a href="#method">규칙</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="eyebrow">Stops, ordered</p>
+      <h1 id="hero-title">답사 하루의 순서</h1>
+      <p class="lede">지점 목록을 붙여넣으면 가장 짧은 방문 순서를 찾고, 구간 거리·방위·이동 시간을 계산해 하루 단위 일정과 현장용 도해로 묶습니다. 서버 없이 브라우저에서만 계산합니다.</p>
+      <div class="cta-row">
+        <button class="btn" id="load-sample" type="button">표본 계산하기</button>
+        <a class="btn ghost" href="#input">내 지점 넣기</a>
+        <a class="btn ghost" href="#method">계산 규칙</a>
+      </div>
+      <ul class="proof">
+        <li><b>6</b><span>표본 지점</span></li>
+        <li><b>2-opt</b><span>순서 개선</span></li>
+        <li><b>0</b><span>전송</span></li>
+        <li><b>4</b><span>이동 수단</span></li>
+      </ul>
+    </div>
+
+    <div class="specimen" aria-label="표본 답사 계획 요약">
+      <div class="specimen__head">
+        <b>표본 · 서울 기록 답사</b>
+        <span>6곳 · 2일</span>
+      </div>
+      <div class="specimen__body">
+        <div class="specimen__score">
+          <span class="grade" data-grade="A">순서</span>
+          <span class="specimen__num">23.1</span>
+          <span class="specimen__unit">km<br>우회 반영</span>
+        </div>
+        <ul class="axis-mini" aria-label="방문 순서">
+          <li data-on="1"><i></i>중앙도서관</li>
+          <li data-on="1"><i></i>국회도서관</li>
+          <li data-on="1"><i></i>서울기록관</li>
+          <li data-on="1"><i></i>역사박물관</li>
+          <li data-on="1"><i></i>서울역사</li>
+          <li data-on="1"><i></i>서울기록원</li>
+        </ul>
+        <table class="mini">
+          <thead><tr><th>구간</th><th>값</th></tr></thead>
+          <tbody>
+            <tr><td>직선거리 합</td><td>17.1 km</td></tr>
+            <tr><td>이동 시간</td><td>79분</td></tr>
+            <tr><td>체류 시간</td><td>410분</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="specimen__foot"><span>가장 긴 구간 <b>8.9 km</b></span><span>하루 <b>420분</b></span><span>대중교통</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="input" class="sec" aria-labelledby="input-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">01 — 입력</p>
+      <h2 id="input-title">지점을 한 줄에 하나씩</h2>
+      <p class="sec__lede">「이름, 위도, 경도, 체류분」 순서로 적습니다. 쉼표·탭·파이프 모두 됩니다. 체류분을 비우면 30분으로 봅니다. 좌표는 브라우저 안에만 머뭅니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>지점 목록</h3>
+        <span class="panel__note" id="input-status">—</span>
+      </div>
+      <div class="toolbar">
+        <label class="file"><input type="file" id="file-input" accept=".csv,.txt,text/csv,text/plain"><span>파일 선택</span></label>
+        <button class="btn small ghost" id="sample-btn" type="button">표본 — 서울 6곳</button>
+        <div class="toolbar__right">
+          <button class="btn small" id="run-btn" type="button">경로 계산</button>
+          <button class="btn small ghost" id="clear-btn" type="button">비우기</button>
+        </div>
+      </div>
+      <label class="visually-hidden" for="places-text">지점 목록</label>
+      <textarea id="places-text" cols="120" rows="9" spellcheck="false"></textarea>
+      <div class="controls">
+        <label class="field">이동 수단
+          <select id="mode">
+            <option value="transit">대중교통 (18km/h)</option>
+            <option value="walk">도보 (4.2km/h)</option>
+            <option value="bike">자전거 (15km/h)</option>
+            <option value="drive">승용차 (28km/h)</option>
+          </select>
+        </label>
+        <label class="field">하루 한도(분) <input id="day-minutes" type="number" min="60" max="1440" step="30" value="420"></label>
+        <label class="field">출발 지점 <select id="start-select"></select></label>
+        <label class="field check"><input id="round-trip" type="checkbox"> 출발점으로 돌아오기</label>
+      </div>
+      <p class="hint">읽지 못한 줄은 아래에 이유와 함께 남깁니다. 조용히 버리지 않습니다.</p>
+      <ul class="errors" id="parse-errors" aria-live="polite"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="order" class="sec sec--alt" aria-labelledby="order-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">02 — 순서</p>
+      <h2 id="order-title">어느 순서로 도는가</h2>
+      <p class="sec__lede">최근접 이웃으로 첫 순서를 만들고 2-opt로 줄입니다. 위·아래 버튼으로 직접 바꾸면 그 순서를 그대로 계산합니다.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="grid" id="order-table">
+        <thead><tr><th>순서</th><th>지점</th><th>도착</th><th>체류</th><th>앞 구간</th><th>바꾸기</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</section>
+
+<section id="map" class="sec" aria-labelledby="map-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">03 — 지도</p>
+      <h2 id="map-title">거리와 방위를 한 장에</h2>
+      <p class="sec__lede">좌표를 등장방형으로 펴서 그린 도해입니다. 지도 타일을 쓰지 않으므로 외부 요청이 없습니다. 축척과 방위는 계산값입니다.</p>
+    </div>
+    <div class="panel map-panel">
+      <div class="panel__head"><h3>경로 도해</h3><span class="panel__note" id="map-note">—</span></div>
+      <div class="map-wrap" id="map-wrap" role="img" aria-label="답사 경로 도해"></div>
+      <div class="toolbar">
+        <span class="hint" id="map-scale">—</span>
+        <span class="hint" id="map-bounds">—</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="days" class="sec sec--alt" aria-labelledby="days-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">04 — 일정</p>
+      <h2 id="days-title">하루에 무엇을 보는가</h2>
+      <p class="sec__lede">하루 한도를 넘기 직전에 날을 자릅니다. 그날 첫 지점까지의 이동은 일정에 넣지 않습니다(숙소에서 출발한다고 보기 때문입니다).</p>
+    </div>
+    <div class="day-grid" id="day-cards"></div>
+  </div>
+</section>
+
+<section id="export" class="sec" aria-labelledby="export-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">05 — 내보내기</p>
+      <h2 id="export-title">현장에서 쓸 종이</h2>
+      <p class="sec__lede">보고서 문장에는 조건(지점 수·한도·속도·우회계수·축척)이 붙습니다. 인쇄하면 그대로 답사 시트가 됩니다.</p>
+    </div>
+    <div class="panel">
+      <ol class="report" id="report-body"></ol>
+      <div class="toolbar">
+        <button class="btn small ghost" id="copy-report" type="button">문장 복사</button>
+        <button class="btn small ghost" id="export-md" type="button">Markdown 저장</button>
+        <button class="btn small ghost" id="export-csv" type="button">CSV 저장</button>
+        <button class="btn small ghost" id="print-report" type="button">인쇄 · PDF</button>
+      </div>
+      <p class="hint" id="report-status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="sec sec--alt" aria-labelledby="method-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">06 — 규칙</p>
+      <h2 id="method-title">무엇을 계산하고, 무엇은 계산하지 않는가</h2>
+    </div>
+
+    <div class="method">
+      <div class="mcard">
+        <span class="mnum">RULE 1</span>
+        <h3>직선거리 + 우회계수</h3>
+        <p>거리는 대권 직선거리입니다. 도로가 아니므로 이동 시간에는 우회계수 1.35를 곱합니다. 그래도 실제 도로 시간과는 다릅니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 2</span>
+        <h3>첫 지점은 세지 않음</h3>
+        <p>숙소·출발지가 정해지지 않았으므로 그날 첫 지점까지의 이동은 일정에 넣지 않습니다. 날이 바뀌는 구간도 마찬가지입니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 3</span>
+        <h3>개관 시간은 모름</h3>
+        <p>휴관일·예약 시간·정체·대중교통 시간표는 반영하지 않습니다. 순서를 정한 뒤 실제 개관 시간으로 다시 확인해야 합니다.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#243b2f" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <p>지점 좌표와 목록은 어디로도 전송되지 않고 저장되지도 않습니다. 표본의 기관 좌표는 화면 시연용 근사값이며 실제 출입구와 다를 수 있습니다.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <strong>Fieldwalk</strong>
+        <p>여러 지점을 도는 순서와 하루 일정을 만드는 정적 페이지입니다. 직선거리로 계산하며, 개관 시간과 도로 사정은 사람이 확인합니다.</p>
+      </div>
+      <nav class="foot-links" aria-label="바닥글 링크">
+        <a href="https://github.com/changgi/fieldwalk">GitHub 저장소</a>
+        <a href="https://github.com/changgi/fieldwalk/blob/main/README.md">사용 안내</a>
+        <a href="https://github.com/changgi/fieldwalk/blob/main/LICENSE">MIT 라이선스</a>
+        <a href="#method">계산 규칙</a>
+        <a href="https://changgi.archives.ai.kr/">만든 사람</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 송창기 · MIT License · 개인정보 처리 없음(no server)</span>
+      <span>버전 <code>v1.0.0</code> · 외부 CDN 0 · 정적 페이지</span>
+    </div>
+  </div>
+</footer>
+
+<noscript>
+  <p style="padding:16px;background:#f4e7dd;color:#6f2f10">이 도구는 브라우저에서 경로를 계산합니다. JavaScript를 켜 주세요.</p>
+</noscript>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
